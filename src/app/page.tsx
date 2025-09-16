@@ -1,103 +1,231 @@
-import Image from "next/image";
+"use client";
+import React, { useState, useEffect, useCallback } from "react";
+import { api } from "@/api/api";
 
-export default function Home() {
+type Periferico = { nome: string };
+type Computador = {
+  nome: string;
+  cor: string;
+  dataDeFabricacao: number;
+  perifericos: Periferico[];
+};
+
+export default function ComputerManager() {
+  const [computadores, setComputadores] = useState<Computador[]>([]);
+  const [nome, setNome] = useState("");
+  const [cor, setCor] = useState("");
+  const [ano, setAno] = useState<number>(new Date().getFullYear());
+  const [novaCor, setNovaCor] = useState<{ [key: string]: string }>({});
+  const [perifericoNome, setPerifericoNome] = useState<{ [key: string]: string }>({});
+
+  const fetchComputadores = useCallback(async () => {
+    try {
+      const res = await api.get<Computador[]>("");
+      setComputadores(res.data);
+    } catch (error) {
+      console.error("Erro ao buscar computadores:", error);
+      alert("Não foi possível carregar os computadores.");
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchComputadores();
+  }, [fetchComputadores]);
+
+  const criarComputador = async () => {
+    if (!nome || !cor) {
+      alert("Preencha nome e cor");
+      return;
+    }
+    try {
+      await api.post("/create", { nome, cor, dataDeFabricacao: ano });
+      setNome("");
+      setCor("");
+      setAno(new Date().getFullYear());
+      fetchComputadores();
+    } catch (error) {
+      console.error("Erro ao criar computador:", error);
+      alert("Não foi possível criar o computador.");
+    }
+  };
+
+  const deletarComputador = async (nome: string) => {
+    try {
+      await api.delete(`/${nome}`);
+      fetchComputadores();
+    } catch (error) {
+      console.error("Erro ao deletar computador:", error);
+      alert("Não foi possível deletar o computador.");
+    }
+  };
+
+  const atualizarComputador = async (nome: string) => {
+    const cor = novaCor[nome];
+    if (!cor) return;
+    try {
+      await api.patch(`/${nome}`, { cor });
+      setNovaCor((prev) => ({ ...prev, [nome]: "" }));
+      fetchComputadores();
+    } catch (error) {
+      console.error("Erro ao atualizar computador:", error);
+      alert("Não foi possível atualizar a cor do computador.");
+    }
+  };
+
+  const adicionarPeriferico = async (computerName: string) => {
+    const nomeP = perifericoNome[computerName];
+    if (!nomeP) {
+      alert("Digite o nome do periférico");
+      return;
+    }
+    try {
+      await api.post(`/${computerName}/periferico`, { perifericoNome: nomeP });
+      setPerifericoNome((prev) => ({ ...prev, [computerName]: "" }));
+      fetchComputadores();
+    } catch (error) {
+      console.error("Erro ao adicionar periférico:", error);
+      alert("Não foi possível adicionar o periférico.");
+    }
+  };
+
+  const removerPeriferico = async (computerName: string, perifericoName: string) => {
+    try {
+      await api.delete(`/${computerName}/periferico/${perifericoName}`);
+      fetchComputadores();
+    } catch (error) {
+      console.error("Erro ao remover periférico:", error);
+      alert("Não foi possível remover o periférico.");
+    }
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="w-full p-6 bg-gray-300 min-h-screen text-black">
+      <h1 className="mb-8 text-center text-gray-900">
+        Gerenciador de Computadores
+      </h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      <div className="w-full mb-6 flex flex-col gap-2 p-4 border rounded-lg bg-white">
+        <input
+          className="border p-2 flex-1 rounded-md"
+          placeholder="Nome do Computador"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+        />
+        <div className="flex w-full gap-2">
+          <input
+            className="border p-2 flex-1 rounded-md"
+            placeholder="Cor"
+            value={cor}
+            onChange={(e) => setCor(e.target.value)}
+          />
+          <input
+            className="border p-2 w-full rounded-md"
+            type="number"
+            value={ano}
+            onChange={(e) => setAno(Number(e.target.value))}
+          />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          className="bg-blue-600 text-white px-4 py-2 rounded-md"
+          onClick={criarComputador}
         >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+          Criar
+        </button>
+      </div>
+
+      <h2 className="mb-4 text-gray-800">Computadores Cadastrados</h2>
+      <ul className="space-y-4">
+        {computadores.length > 0 ? (
+          computadores.map((computer) => (
+            <li key={computer.nome} className="border p-4 rounded-lg bg-white">
+              <div className="flex justify-between items-center mb-3">
+                <div>
+                  <h3 className="text-gray-800">{computer.nome}</h3>
+                  <p className="text-gray-600">
+                    Cor: <span>{computer.cor}</span>, Fabricação:{" "}
+                    <span>{computer.dataDeFabricacao}</span>
+                  </p>
+                </div>
+                <button
+                  className="bg-red-600 text-white px-3 py-1 rounded-md"
+                  onClick={() => deletarComputador(computer.nome)}
+                >
+                  Excluir
+                </button>
+              </div>
+
+              <div className="mb-3 p-2 bg-gray-50 rounded-md">
+                <p className="text-gray-700 mb-1">Periféricos:</p>
+                <div className="flex flex-wrap gap-2">
+                  {computer.perifericos?.length > 0 ? (
+                    computer.perifericos.map((p) => (
+                      <span
+                        key={p.nome}
+                        className="bg-gray-200 text-gray-800 px-3 py-1 rounded-full flex items-center gap-1"
+                      >
+                        {p.nome}
+                        <button
+                          className="bg-red-400 text-white rounded-full w-4 h-4 flex items-center justify-center"
+                          onClick={() => removerPeriferico(computer.nome, p.nome)}
+                        >
+                          x
+                        </button>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-gray-500">Nenhum periférico</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 mt-4">
+                <input
+                  className="border p-2 flex-1 rounded-md text-black"
+                  placeholder="Nova cor"
+                  value={novaCor[computer.nome] || ""}
+                  onChange={(e) =>
+                    setNovaCor((prev) => ({
+                      ...prev,
+                      [computer.nome]: e.target.value,
+                    }))
+                  }
+                />
+                <button
+                  className="bg-yellow-500 text-white px-4 py-2 rounded-md"
+                  onClick={() => atualizarComputador(computer.nome)}
+                  disabled={!novaCor[computer.nome]}
+                >
+                  Atualizar Cor
+                </button>
+              </div>
+
+              <div className="flex gap-2 items-center mt-2">
+                <input
+                  className="border p-1 flex-1 rounded-md text-black"
+                  placeholder="Nome do periférico"
+                  value={perifericoNome[computer.nome] || ""}
+                  onChange={(e) =>
+                    setPerifericoNome((prev) => ({
+                      ...prev,
+                      [computer.nome]: e.target.value,
+                    }))
+                  }
+                />
+                <button
+                  className="bg-green-600 text-white px-3 py-1 rounded-md"
+                  onClick={() => adicionarPeriferico(computer.nome)}
+                >
+                  Adicionar
+                </button>
+              </div>
+            </li>
+          ))
+        ) : (
+          <p className="text-center text-gray-500">
+            Nenhum computador cadastrado. Crie um novo acima!
+          </p>
+        )}
+      </ul>
     </div>
   );
 }
